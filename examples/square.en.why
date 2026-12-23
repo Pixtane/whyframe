@@ -1,0 +1,22 @@
+title Why the slope of x² is 2x
+lang en
+let h = 0.8
+# A square that grows
+> Take a *square* with side $x$. Its area is $x^2$.
+~ Take a square with side x. Its area is x squared.
+  plot P x=-0.4..4 y=-0.4..3.4 bare
+  poly s (0,0) (2,0) (2,2) (0,2) blue $x^2$
+  brace b (0,0) (0,2) $x$ blue
+> Let the side grow by a little $h$. What do we *gain*?
+~ Let the side grow by a little h. What do we gain?
+  poly r (2,0) (2+h,0) (2+h,2) (2,2) orange $x h$
+  + poly t (0,2) (2,2) (2,2+h) (0,2+h) orange $x h$
+  poly c (2,2) (2+h,2) (2+h,2+h) (2,2+h) red
+  brace g (2+h,0) (2,0) $h$ orange
+? Two strips and one corner. Which part stops mattering when $h$ shrinks? | 5
+~ Two strips and one corner. Which part stops mattering when h shrinks?
+> The *corner* vanishes first. Two strips of length $x$ remain, so the slope is $2x$.
+~ The corner vanishes first. Two strips of length x remain, so the slope is two x.
+  set h=0.12 3s
+  tex e $((x+h)^2 - x^2)/h = 2x + h$ @right size=0.8
+  mark e $2x$ orange

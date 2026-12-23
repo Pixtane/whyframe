@@ -1,0 +1,25 @@
+[package]
+name = "whyframe"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "MIT"
+description = "Fast math explainer videos from a short text script"
+repository = "https://github.com/Pixtane/whyframe"
+keywords = ["math", "animation", "video", "education", "manim"]
+categories = ["command-line-utilities", "multimedia::video", "science"]
+exclude = ["docs/media"]
+
+[dependencies]
+typst = "0.15"
+typst-layout = "0.15"
+tiny-skia = "0.12"
+ttf-parser = "0.25"
+rayon = "1"
+comemo = "0.5"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+panic = "abort"
+strip = true

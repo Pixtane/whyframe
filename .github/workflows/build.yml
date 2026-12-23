@@ -1,0 +1,38 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-22.04, name: whyframe-linux-x64, bin: whyframe }
+          - { os: windows-latest, name: whyframe-windows-x64, bin: whyframe.exe }
+          - { os: macos-latest, name: whyframe-macos-arm64, bin: whyframe }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup update stable && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --release
+      - run: cargo build --release
+      - name: pack
+        shell: bash
+        run: |
+          mkdir out && cp target/release/${{ matrix.bin }} LICENSE tools/voice.py out/
+          cp assets/OFL-*.txt out/
+          tar czf ${{ matrix.name }}.tar.gz -C out .
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.name }}", path: "${{ matrix.name }}.tar.gz" }
+      - name: release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release create "$GITHUB_REF_NAME" --generate-notes || true
+          gh release upload "$GITHUB_REF_NAME" ${{ matrix.name }}.tar.gz --clobber

@@ -1,0 +1,9 @@
+/target
+*.mp4
+*.srt
+*.voice/
+/examples/*.png
+/videos
+/bin
+/_to_delete
+voice-model/

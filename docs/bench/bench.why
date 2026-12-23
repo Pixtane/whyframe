@@ -1,0 +1,9 @@
+fn T(x,m) = sum(k,0,m,(-1)^k*x^(2k)/(2k)!)
+let m = 1
+> Every new term moves the point where the curves part
+  plot P x=-7..7 y=-2.4..2.4 1s
+  curve f cos(x) 1.6s
+  curve t T(x,m) orange 0.1s
+  set m=5 5s
+  set m=8 5s
+  wait 1.6
