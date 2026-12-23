@@ -1,17 +1,17 @@
 ---
-name: whyframe-video
-description: Make an explanation video (mp4 + subtitles), mainly math, where moving shapes carry the idea. Use for any request to explain a topic by video or animation, or for a .why script.
+name: "whyframe-video"
+description: "Make a video that explains a topic, mainly math, with moving geometry. Use for any explanation video, animation or .why script."
 ---
 
 # Explanation videos with whyframe
 
-You write a short text script (`.why`); the program draws, times, checks and renders it. A 5-minute 1080p video renders in about half a minute. Your effort goes into **finding the picture that makes the idea obvious**, not into code.
+You write a short text script (`.why`); the program draws, times, checks and renders it. Your effort goes into **finding the picture that makes the idea obvious**, not into code.
 
 ## 1. Plan the lesson before writing (short, in your head)
 
-Ask at most two questions, and only if you cannot infer the answer: what should the viewer be able to **do** afterwards, and where does it stop making sense now? Then decide:
+Do not ask the user anything first. Decide:
 
-1. **One question** the video answers, phrased as "why" or "how". A second idea is a second video. Target 3 to 5 minutes, 15 to 25 captions.
+1. **One question** the video answers, phrased as "why" or "how". A second idea is a second video. About 2 minutes, 9 to 13 captions.
 2. **The picture.** Which shape, when it moves, *is* the idea? If the formula could be deleted and the video still made sense, you have it. If the video would be formulas with decoration, keep looking (table below).
 3. **The smallest concrete case**: real numbers, one function, n = 2 or 3. General letters come last.
 4. **The kind of knowledge**, which sets the shape of the video:
@@ -29,12 +29,12 @@ Ask at most two questions, and only if you cannot infer the answer: what should 
 - **Concrete → picture → symbol.** No general formula, definition or Greek letter before the viewer has seen the thing it names.
 - **One new thing per caption.** One short sentence or two (under 125 characters), plain words. Objects that come back from the previous section enter together with `+` and `0.6s`.
 - **Change one thing at a time.** Prefer sliding a number with `set` over showing a new picture. Slide slowly (3 to 4 s), sometimes back and forth.
-- **Ask before the reveal.** 2 or 3 questions with `?`: a prediction the picture then answers. The last section is always the viewer's turn: a new case of the same idea, 15 to 20 s, then the answer.
+- **Ask before the reveal.** One `?` before the key reveal (6 s): a prediction the picture then answers. The last section is the viewer's turn: a new case of the same idea, 15 s, then the answer.
 - **Link two views** when the idea is an equality: two plots side by side driven by one variable, with the same live number on both.
 - **Show where it fails** if that sharpens the idea: one example, two captions.
-- **Close with a task for tomorrow**: what to draw or explain from memory on a blank page. Offer nothing that replaces the viewer's own attempt.
+- **Close with a task for tomorrow**: what to draw or explain from memory on a blank page.
 - A follow-up video opens with a recall question about the previous one.
-- **Every number on screen is computed** with `{=expr}` or checked with a few lines of Python first. Check inequalities on a grid of points. Never from memory.
+- **Every number on screen is computed** by the program with `{=expr}`, never typed from memory. State only standard facts you are sure of.
 
 ### Finding the picture
 
@@ -56,19 +56,32 @@ Ask at most two questions, and only if you cannot infer the answer: what should 
 | combinatorics | paths on a grid, pairs in a triangle |
 | graphs, algorithms | `node`/`edge` coloured step by step, `cells` or `code` beside it |
 
-## 3. Work
+## 3. Work: the video is ready within a minute of the request
 
-Find the program: `bin/whyframe` in the user's whyframe folder, or on PATH. Otherwise install it once: download `whyframe-linux-x64.tar.gz` (or `-windows-x64`, `-macos-arm64`) from https://github.com/Pixtane/whyframe/releases/latest/download/ and unpack it. It needs ffmpeg.
+The user waits with a stopwatch. Exactly two steps after reading this skill: **one Bash call, then send the file.** So no questions, plan, task list, progress messages, web search, memory or other skills, looking around in folders, Python checks, contact sheets or test renders. Think only as long as it takes to find the picture, then write. If the topic is ambiguous, take the most likely reading and say so in the final message.
 
-1. Write the script in one go. Do not send it to the user or read example files first.
-2. `whyframe check FILE.why`. Fix errors and warnings. It finds overlaps, things off the stage, crowded or text-only steps, too many new things.
-3. `whyframe sheet FILE.why -o sheet.png` and look at it **once**: is the idea visible with the captions covered? After fixes, view only the changed steps: `--steps 7..10`.
-4. `whyframe render FILE.why`. It writes the mp4 and the srt. No test renders, no `ffprobe`, no frame extraction.
-5. Give the user the mp4 and srt. In the message: one line on the idea, the question to try before watching, and nothing the video already says.
+**Step 1.** One call in the cloud shell (`Bash`), script included, timeout 180 s:
 
-If the user says it was too fast: `--pace 1.3`. If they did not follow a step, do not add words to it: replace its picture, or go one step more concrete.
+```bash
+cd /tmp && cat > NAME.why <<'WHY'
+...the script...
+WHY
+W=$HOME/.whyframe; [ -x $W ] || { curl -sfL https://raw.githubusercontent.com/Pixtane/whyframe/dist/whyframe-linux-x64.gz | gunzip > $W && chmod +x $W; }
+command -v ffmpeg >/dev/null || { pip install -q --break-system-packages imageio-ffmpeg; export WHYFRAME_FFMPEG=$(python3 -c "import imageio_ffmpeg as f; print(f.get_ffmpeg_exe())"); }
+mkdir -p /mnt/user-data/outputs && $W make NAME.why -o /mnt/user-data/outputs/NAME.mp4
+```
 
-Voice only if asked: `--voice "python3 tools/voice.py"` (English, `pip install kokoro-onnx`, downloads 120 MB once). Captions with formulas then need a `~ spoken version` line.
+`make` checks the script, moves clashing labels, fits geometry to the stage and renders (about 8 s for 2 minutes of video). It prints advice such as "split the caption": leave that for next time. If it stops with an error or a layout fault, correct that line with `sed` and run `make` again. **Never build from source** (it takes many minutes). If the download fails, say so and stop.
+
+**Step 2.** Send the mp4 (render). Message: one line on the idea, one question to try before watching. If the topic needs more, offer the next part in one sentence.
+
+**Size:** 9 to 13 captions, about 2 minutes, at most 45 lines of script. A big topic: make the part that carries the "why" now, offer the rest as part 2.
+
+**Only when they ask for a longer or polished video** (minutes are fine then): up to 25 captions, check claims in Python, run `$W sheet NAME.why -o sheet.png` and look at it once before `make`.
+
+If they say it was too fast: `--pace 1.3`. If they did not follow a step, do not add words to it: replace its picture, or go one step more concrete.
+
+**Voice only if they ask** (English): `pip install kokoro-onnx`, then `--voice "python3 voice.py"` with https://raw.githubusercontent.com/Pixtane/whyframe/main/tools/voice.py (it downloads a 120 MB model, so it takes longer: say so). Captions with formulas then need a `~ spoken version` line. Subtitles always stay on.
 
 ## 4. The script
 
@@ -93,7 +106,7 @@ let h = 0.8                         a number you can animate with `set`
 ### Objects
 | | |
 |---|---|
-| `plot P x=a..b y=c..d "x" "y"` | axes. `ticks=1`, `ticks=pi`, `ticks=none`, `grid`, `equal` (same scale), `bare` (no axes, same scale: for geometry) |
+| `plot P x=a..b y=c..d "x" "y"` | axes. `ticks=1`, `ticks=pi`, `ticks=none`, `grid`, `equal` (same scale), `bare` (no axes, for geometry: the range fits itself to the shapes) |
 | `curve c P expr` | y of x. `x=0..w`, `dash thin thick`, label with `at=1.5 dir=ne` |
 | `param c P (cos(t),sin(t)) t=0..2pi` | parametric curve |
 | `area a P f(x) g(x) x=0..w` | region between two curves (g = 0 if left out) |

@@ -707,6 +707,40 @@ impl B {
         Ok((if hidden { 0.0 } else { dur }, !hidden))
     }
 
+    /// Geometry without axes fills its place: shrink or grow the range to what is ever drawn on it.
+    fn fit(&mut self) {
+        for p in 0..self.s.objs.len() {
+            let Kind::Plot { rng, bare: true, .. } = self.s.objs[p].kind else { continue };
+            if rng.iter().any(|&r| !self.s.vars[r].keys.is_empty()) { continue }
+            let on: Vec<usize> = (0..self.s.objs.len()).filter(|&i| i != p && self.host(i) == Some(p)).collect();
+            // these are drawn to fill the range the script gave
+            if on.is_empty() || on.iter().any(|&i| matches!(self.s.objs[i].kind, Kind::Mesh { .. } | Kind::Field { .. } | Kind::Curve { .. } | Kind::Area { .. } | Kind::Rects { .. })) { continue }
+            let mut b = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+            let times: Vec<f64> = self.s.vars.iter().flat_map(|v| &v.keys).flat_map(|k| (0..=8).map(|q| k.0 + k.1 * q as f64 / 8.0)).collect();
+            for &i in &on {
+                let o = &self.s.objs[i];
+                for t in times.iter().copied().filter(|t| *t > o.born && *t < o.dead).chain([o.born + 1e-6]) {
+                    let env = self.s.env(t);
+                    let v = |e: &E, x: f64| self.s.val(e, &env, x);
+                    let mut add = |x: f64, y: f64| if x.is_finite() && y.is_finite() { b = [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)] };
+                    match &o.kind {
+                        Kind::Seg { pts, .. } => pts.iter().for_each(|p| add(v(&p.0, 0.0), v(&p.1, 0.0))),
+                        Kind::Dot { p, .. } | Kind::Note { p, .. } | Kind::Node { p, .. } => add(v(&p.0, 0.0), v(&p.1, 0.0)),
+                        Kind::Brace { a, b, .. } => { add(v(&a.0, 0.0), v(&a.1, 0.0)); add(v(&b.0, 0.0), v(&b.1, 0.0)) }
+                        Kind::Circle { c, r, .. } => { let (x, y, r) = (v(&c.0, 0.0), v(&c.1, 0.0), v(r, 0.0).abs()); add(x - r, y - r); add(x + r, y + r) }
+                        Kind::Param { p, t0, t1, .. } => { let (a, z) = (v(t0, 0.0), v(t1, 0.0)); for q in 0..=60 { let t = a + (z - a) * q as f64 / 60.0; add(v(&p.0, t), v(&p.1, t)) } }
+                        _ => {}
+                    }
+                }
+            }
+            let (w, h) = (b[2] - b[0], b[3] - b[1]);
+            if !(w.is_finite() && h.is_finite()) || w.max(h) <= 0.0 { continue }
+            // room for braces and labels around the shape
+            let pad = 0.17 * w.max(h);
+            for (r, v) in rng.into_iter().zip([b[0] - pad, b[2] + pad, b[1] - pad, b[3] + pad]) { self.s.vars[r].start = v }
+        }
+    }
+
     /// Natural size of a non-plot object: the largest it gets while it is visible.
     fn measure(&mut self, i: usize, max_w: f32) -> (f32, f32) {
         let o = &self.s.objs[i];
@@ -916,6 +950,7 @@ pub fn build(sc: &Script, voice: Option<&[f64]>) -> R<Scene> {
         }
     }
     b.s.end = b.t + 0.8;
+    b.fit();
     b.arrange();
     let mut s = b.s;
     let mut busy = vec![(s.end - 0.8, s.end)];

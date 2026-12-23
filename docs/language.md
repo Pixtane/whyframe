@@ -21,7 +21,7 @@ let h = 0.8                         a number you can animate with `set`
 ## Objects
 | | |
 |---|---|
-| `plot P x=a..b y=c..d "x" "y"` | axes. `ticks=1`, `ticks=pi`, `ticks=none`, `grid`, `equal` (same scale), `bare` (no axes, same scale: for geometry) |
+| `plot P x=a..b y=c..d "x" "y"` | axes. `ticks=1`, `ticks=pi`, `ticks=none`, `grid`, `equal` (same scale), `bare` (no axes, for geometry: the range fits itself to the shapes) |
 | `curve c P expr` | y of x. `x=0..w`, `dash thin thick`, label with `at=1.5 dir=ne` |
 | `param c P (cos(t),sin(t)) t=0..2pi` | parametric curve |
 | `area a P f(x) g(x) x=0..w` | region between two curves (g = 0 if left out) |
