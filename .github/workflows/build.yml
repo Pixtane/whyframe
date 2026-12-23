@@ -9,12 +9,15 @@ permissions:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: ubuntu-22.04, name: whyframe-linux-x64, bin: whyframe }
           - { os: windows-latest, name: whyframe-windows-x64, bin: whyframe.exe }
           - { os: macos-latest, name: whyframe-macos-arm64, bin: whyframe }
     runs-on: ${{ matrix.os }}
+    # GitHub sometimes has no Mac free; the other builds should not wait for it
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
       - run: rustup update stable && rustup default stable
