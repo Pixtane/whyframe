@@ -92,6 +92,8 @@ pub struct Obj {
     pub rect: [f32; 4],
     pub scale: f32,
     pub centered: bool,
+    /// the script chose the label's side, so it is not moved automatically
+    pub fixed_dir: bool,
 }
 
 pub struct Cap { pub t0: f64, pub t1: f64, pub act: f64, pub text: String, pub ask: Option<(f64, f64)>, pub line: usize, pub fresh: usize, pub wrap: u32 }
@@ -699,7 +701,7 @@ impl B {
         self.s.objs.push(Obj {
             name: name.clone(), line, kind, reveal, group: self.group, place: a.place.clone(), born: t, dead: f64::MAX,
             color: vec![(0.0, 0.0, a.color.clone().unwrap_or(color.into()))], fade: Track::new(1.0), pulses: vec![], marks: vec![],
-            rect: [0.0; 4], scale: 1.0, centered: false,
+            rect: [0.0; 4], scale: 1.0, centered: false, fixed_dir: a.kv.contains_key("dir"),
         });
         self.map.insert(name, self.s.objs.len() - 1);
         Ok((if hidden { 0.0 } else { dur }, !hidden))
@@ -948,6 +950,16 @@ pub fn build(sc: &Script, voice: Option<&[f64]>) -> R<Scene> {
     }
     s.busy = merged;
     Ok(s)
+}
+
+impl Obj {
+    /// The side of its point a label sits on, if it can be moved.
+    pub fn label_dir(&mut self) -> Option<&mut Dir> {
+        match &mut self.kind {
+            Kind::Dot { dir, label: Some(_), .. } | Kind::Curve { dir, label: Some(_), .. } | Kind::Seg { dir, label: Some(_), closed: false, .. } => Some(dir),
+            _ => None,
+        }
+    }
 }
 
 impl Tmpl {

@@ -18,7 +18,7 @@ let h = 0.8
 ```
 
 ```
-whyframe render square.why      # square.mp4 + square.srt
+whyframe make square.why      # square.mp4 + square.srt
 ```
 
 `>` is a caption. The lines under it are what the picture does. `set h=0.12` moves the number, and every shape, label and formula that uses `h` moves with it. The whole language fits on [one page](docs/language.md).
@@ -45,11 +45,12 @@ A full 4:52 lesson at 1080p takes about 28 s on a laptop.
 
 ## Install
 
-Download a build from [Releases](https://github.com/Pixtane/whyframe/releases), or run `cargo install --git https://github.com/Pixtane/whyframe`. You also need [ffmpeg](https://ffmpeg.org) (Windows: `winget install ffmpeg`).
+Linux: `curl -sfL https://raw.githubusercontent.com/Pixtane/whyframe/dist/whyframe-linux-x64.gz | gunzip > whyframe && chmod +x whyframe`. Elsewhere, run `cargo install --git https://github.com/Pixtane/whyframe`. You also need [ffmpeg](https://ffmpeg.org) (Windows: `winget install ffmpeg`).
 
 ## Commands
 
 ```
+whyframe make   FILE.why                 check, move clashing labels, render (options as below)
 whyframe render FILE.why [-o OUT.mp4] [--size 1080] [--fps 30] [--pace 1.2] [--voice CMD]
 whyframe check  FILE.why [--outline]     warnings and timing, no video
 whyframe sheet  FILE.why [--steps 3..9]  one picture per caption, to review the whole video at a glance

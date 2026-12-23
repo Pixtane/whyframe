@@ -12,7 +12,7 @@ pub struct Opts { pub height: u32, pub fps: u32, pub crf: u32 }
 
 /// RGBA to planar 4:2:0 (BT.709, video range). Most of a frame is plain background,
 /// so blocks of 8x2 pixels in the corner's colour are copied, not computed.
-fn yuv(pm: &Pixmap) -> Vec<u8> {
+fn yuv(pm: &Pixmap, mut out: Vec<u8>) -> Vec<u8> {
     let (w, h) = (pm.width() as usize, pm.height() as usize);
     let d = pm.data();
     let luma = |p: &[u8]| ((47 * p[0] as u32 + 157 * p[1] as u32 + 16 * p[2] as u32 + 4224) >> 8) as u8;
@@ -21,9 +21,10 @@ fn yuv(pm: &Pixmap) -> Vec<u8> {
     let mut plain = [0u8; 32];
     plain.chunks_exact_mut(4).for_each(|c| c.copy_from_slice(&d[..4]));
     let (r, g, b) = (d[0] as i32, d[1] as i32, d[2] as i32);
-    let mut out = vec![luma(&d[..4]); w * h * 3 / 2];
+    out.resize(w * h * 3 / 2, 0);
     let (y, uv) = out.split_at_mut(w * h);
     let (u, v) = uv.split_at_mut(w * h / 4);
+    y.fill(luma(&d[..4]));
     u.fill(cb(r, g, b));
     v.fill(cr(r, g, b));
     for row in 0..h / 2 {
@@ -57,6 +58,9 @@ fn runs(s: &Scene, fps: u32) -> Vec<(f64, u32)> {
         // index of the first busy span that ends at or after t
         let k = s.busy.partition_point(|b| b.1 < t);
         let still = s.busy.get(k).is_none_or(|b| b.0 > t);
+        // the countdown ring steps five times a second
+        let ring = s.caps.iter().any(|c| c.ask.is_some_and(|(a, d)| t > a + 0.5 && t < a + d - 0.5));
+        if ring && i % (fps as u64).div_ceil(5) != 0 { out.last_mut().unwrap().1 += 1; last_gap = usize::MAX; continue }
         if still && last_gap == k { out.last_mut().unwrap().1 += 1 } else { out.push((t, 1)) }
         last_gap = if still { k } else { usize::MAX };
     }
@@ -124,6 +128,9 @@ pub fn render(s: &Scene, out: &Path, audio: Option<&Path>, o: &Opts) -> Result<(
     let mut ff = cmd.stdin(Stdio::piped()).spawn().map_err(|e| format!("cannot start ffmpeg ({e}). Install it (Windows: winget install ffmpeg) or set WHYFRAME_FFMPEG"))?;
     let mut pipe = ff.stdin.take().unwrap();
     let (tx, rx) = std::sync::mpsc::sync_channel::<(Vec<u8>, u32)>(48);
+    // picture buffers go round: writer to painters and back
+    let pool = std::sync::Arc::new(std::sync::Mutex::new(Vec::<Vec<u8>>::new()));
+    let back = pool.clone();
     let (fps, step) = (o.fps as u64, (o.fps / 2).max(1));
     let writer = std::thread::spawn(move || {
         if pipe.write_all(&mkv_head(w, h, fps)).is_err() { return false }
@@ -135,6 +142,7 @@ pub fn render(s: &Scene, out: &Path, audio: Option<&Path>, o: &Opts) -> Result<(
                 if pipe.write_all(&mkv_block(ms, buf.len())).is_err() || pipe.write_all(&buf).is_err() { return false }
             }
             at += n as u64;
+            back.lock().unwrap().push(buf);
         }
         true
     });
@@ -142,7 +150,8 @@ pub fn render(s: &Scene, out: &Path, audio: Option<&Path>, o: &Opts) -> Result<(
     for part in runs.chunks(chunk) {
         let bufs: Vec<_> = part.par_iter().map_init(|| Pixmap::new(w, h).unwrap(), |pm, (t, n)| {
             draw::frame(s, *t, pm);
-            (yuv(pm), *n)
+            let spare = pool.lock().unwrap().pop().unwrap_or_default();
+            (yuv(pm, spare), *n)
         }).collect();
         for b in bufs { if tx.send(b).is_err() { break } }
     }
@@ -250,8 +259,8 @@ mod tests {
     fn colours_survive_conversion() {
         let mut pm = Pixmap::new(2, 2).unwrap();
         pm.fill(tiny_skia::Color::WHITE);
-        assert_eq!(yuv(&pm), [235, 235, 235, 235, 128, 128]);
+        assert_eq!(yuv(&pm, vec![]), [235, 235, 235, 235, 128, 128]);
         pm.fill(tiny_skia::Color::BLACK);
-        assert_eq!(yuv(&pm), [16, 16, 16, 16, 128, 128]);
+        assert_eq!(yuv(&pm, vec![]), [16, 16, 16, 16, 128, 128]);
     }
 }

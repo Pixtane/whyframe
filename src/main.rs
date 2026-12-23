@@ -4,6 +4,7 @@ use whyframe::{check, draw, scene, script, video};
 
 const HELP: &str = "whyframe: math explainer videos from a short text script
 
+  whyframe make   FILE.why [same options]  check, fix label clashes, render. Stops on layout faults
   whyframe render FILE.why [-o OUT.mp4] [--size 1080] [--fps 30] [--pace 1.2] [--voice CMD]
   whyframe check  FILE.why            timing and warnings, no video (add --outline for every caption)
   whyframe sheet  FILE.why [-o OUT.png] [--steps 3..9] [--cols 4]   one picture per caption
@@ -66,7 +67,7 @@ fn run() -> Result<(), String> {
     let cmd = c.pos.first().map(|s| s.as_str()).unwrap_or("");
     if cmd.is_empty() || c.opt.contains_key("help") || c.opt.contains_key("h") { println!("{HELP}"); return Ok(()) }
     if cmd == "guide" { println!("{}", include_str!("../docs/language.md")); return Ok(()) }
-    if !["render", "check", "sheet", "frame"].contains(&cmd) { return Err(format!("unknown command {cmd}\n\n{HELP}")) }
+    if !["make", "render", "check", "sheet", "frame"].contains(&cmd) { return Err(format!("unknown command {cmd}\n\n{HELP}")) }
     let file = PathBuf::from(c.pos.get(1).ok_or("which script? Give a .why file")?);
     let src = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
     let show = |e: script::Err| format!("{}:{}: {}\n  {}", file.display(), e.line, e.msg, src.lines().nth(e.line.saturating_sub(1)).unwrap_or("").trim());
@@ -79,7 +80,8 @@ fn run() -> Result<(), String> {
         None => None,
     };
     let lens: Option<Vec<f64>> = clips.as_ref().map(|v| v.iter().map(|c| c.0.len() as f64 / c.1 as f64).collect());
-    let s = scene::build(&sc, lens.as_deref()).map_err(show)?;
+    let mut s = scene::build(&sc, lens.as_deref()).map_err(show)?;
+    check::settle(&mut s);
     let out = |ext: &str| c.opt.get("out").map(PathBuf::from).unwrap_or(file.with_extension(ext));
     match cmd {
         "check" => {
@@ -105,6 +107,11 @@ fn run() -> Result<(), String> {
             println!("{}", out("png").display());
         }
         _ => {
+            if cmd == "make" {
+                for (l, m) in check::check(&sc, &s) { println!("L{l}: {m}") }
+                let n = check::layout(&s).len();
+                if n > 0 { return Err(format!("{n} layout fault(s) above; nothing rendered. Fix them, or use `render` to ignore them")) }
+            }
             let o = video::Opts { height: c.num("size", 1080)?, fps: c.num("fps", 30)?, crf: c.num("crf", 18)? };
             if !(120..=4320).contains(&o.height) || !(1..=120).contains(&o.fps) { return Err("--size is 120 to 4320, --fps is 1 to 120".into()) }
             let mp4 = out("mp4");
